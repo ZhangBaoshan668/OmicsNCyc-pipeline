@@ -4,13 +4,20 @@
 
 > If you use OmicsNCyc in your research, please cite our paper:
 
-> **Zhang, B., Kuang, C., Liu, X., Wang, Z., Wu, J., & Hong, Y. (2026).** OmicsNCyc: An Integrated Pipeline for Fast Analysis of Nitrogen Cycle Functional Genes With a Curated Database. *Molecular Ecology Resources*, 26(8), e70240. https://doi.org/10.1111/1755-0998.70240.
+> **Zhang, B., Kuang, C., Liu, X., Wang, Z., Wu, J., & Hong, Y. (2026).** OmicsNCyc: An Integrated Pipeline for Fast Analysis of Nitrogen Cycle Functional Genes With a Curated Database. *Molecular Ecology Resources*, 26(8), e70240. https://doi.org/10.1111/1755-0998.70240
+        
+        
+        
+        .
         
 
 
-Version：v1.0.0
+Version：v1.0.1
 
 Update：2026/02/26
+
+Update：2026/11/28
+> Addressed code bugs and refined the functional gene reference databases.
 
 ## Background
 To accurately analyze microbially driven nitrogen cycling, current databases and bioinformatics tools face critical limitations, as existing nitrogen-cycle databases suffer from a lack of standardized analytical thresholds, leading to high false-positive rates, while also containing ambiguous taxonomic classifications and applying inappropriate uniform clustering cutoffs to functionally diverse genes such as amoA. Furthermore, although metagenomics overcomes the primer bias inherent in amplicon sequencing, available analysis pipelines remain fragmented, with current tools either designed for specific tasks or, like web-based platforms, lacking the flexibility required for large-scale or customized analyses. Therefore, a comprehensive solution is urgently needed, necessitating the development of a rigorously curated database with gene-specific thresholds for similarity and taxonomy, coupled with an integrated, user-friendly cloud platform and open-source pipeline to enable precise, high-throughput profiling of nitrogen-cycling communities.Therefore, we developed the OmicsNCyc pipeline.

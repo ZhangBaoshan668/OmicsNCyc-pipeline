@@ -49,7 +49,7 @@ parser.add_argument('-l', '--lis', required=False, type=str, help='sample list')
 parser.add_argument('-g', '--gene', required=False, type=str, help='gene list')
 parser.add_argument('-o', '--outdir', required=False, type=str, help='output directory')
 parser.add_argument('-m', '--group', required=False, type=str, help='group list')
-parser.add_argument('-t', '--threads', type=int, default=36, help='number of threads to use for Parallel. Default is 10')
+parser.add_argument('-t', '--threads', type=int, default=20, help='number of threads to use for Parallel. Default is 10')
 parser.add_argument('-d', '--id', type=float, default=75, help='identity threshold for DIAMOND blastx. Default is 75')
 parser.add_argument('-q', '--query', type=float, default=75, help='query coverage threshold for DIAMOND blastx. Default is 75')
 parser.add_argument('-c', '--cluster', type=float, default=0.97, help='cluster threshold for USEARCH cluster_fast. Default is 0.97')
@@ -138,7 +138,7 @@ for index in rename_dict:
         sh_file.write(f'cat {gene_list} |cut -f1|xargs -I {{}} echo "{software_dir}/seqtk subseq {samp_path}/{samp}.rename.fa {samp_path}/{{}}_{samp}.id > {samp_path}/{{}}_{samp}.target.fa" >{samp_path}/target.sh\n')
         sh_file.write(f'python3 {sub_dir}/ParallelShellExecutor.py {samp_path}/target.sh {threads}\n')
         sh_file.write(f'cat {gene_list} |cut -f1|xargs -I {{}} echo python3 {sub_dir}/calculate_rpkm.py {samp_path}/{samp}_total_reads.txt {samp_path}/{{}}_{samp}.result.txt {gene_list} {samp_path} {{}} >{samp_path}/rpkm.sh\n')
-        sh_file.write(f'sh {samp_path}/rpkm.sh\n')
+        sh_file.write(f'bash {samp_path}/rpkm.sh\n')
         sh_file.write(f'cat {gene_list} |cut -f1| xargs -I {{}} echo {software_dir}/blastx -db {blast_dir}/{{}} -query {samp_path}/{{}}_{samp}.target.fa -out {samp_path}/{{}}_{samp}.tax_result.txt -max_target_seqs 1 -outfmt \\\'6 qseqid qlen sseqid sgi slen pident length mismatch gapopen qstart qend sstart send evalue bitscore staxid ssciname\\\' -num_threads 50 -evalue 1e-3 > {samp_path}/blastx.sh\n')
         sh_file.write(f'python3 {sub_dir}/ParallelShellExecutor.py {samp_path}/blastx.sh {threads}\n')
         sh_file.write(f'cat {gene_list} |cut -f1| xargs -I {{}} echo python3 {sub_dir}/tax_statistics.py {{}} {samp} {samp_path}/{{}}_{samp}.tax_result.txt > {samp_path}/tax_result.sh\n')
@@ -154,52 +154,52 @@ for index in rename_dict:
         
 with open(os.path.join(shell_path, "all.sample.sh"), 'w') as all_sh:
     for samp in all_samp:
-        all_sh.write(f'sh {shell_path}/{samp}.sh\n')
+        all_sh.write(f'bash {shell_path}/{samp}.sh\n')
 
 os.system(f'python3 {sub_dir}/ParallelShellExecutor.py {shell_path}/all.sample.sh {threads}') 
 
 with open(os.path.join(shell_path, "merge.sh"), 'w') as sh_merge:
     sh_merge.write(f'cat {gene_list} |cut -f1| xargs -I {{}} echo python3 {sub_dir}/merge.py {out_path} {{}} >{shell_path}/mer_all.sh\n')
-    sh_merge.write(f'sh {shell_path}/mer_all.sh\n')
+    sh_merge.write(f'bash {shell_path}/mer_all.sh\n')
 
-os.system(f'sh {shell_path}/merge.sh')
+os.system(f'bash {shell_path}/merge.sh')
 
 with open(os.path.join(shell_path, "feature.sh"), 'w') as otutab:
     otutab.write(f"""cat {gene_list} | cut -f1 | xargs -I {{}} sh -c 'sed "s/_[0-9][0-9]*$//" {out_path}/merge/{{}}/{{}}_merged_target.fa > {out_path}/merge/{{}}/{{}}_merged_target_rename.fa'\n""")
     otutab.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/usearch -fastx_uniques {out_path}/merge/{{}}/{{}}_merged_target_rename.fa -fastaout {out_path}/merge/{{}}/{{}}_uniques.fa -sizeout -relabel OTU_  -minuniquesize 2\n')
     otutab.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/usearch -cluster_fast {out_path}/merge/{{}}/{{}}_uniques.fa -centroids {out_path}/merge/{{}}/{{}}_otus.fa -uc {out_path}/merge/{{}}/{{}}_clusters.uc -id {cluster} -minsize 2\n')
     otutab.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/vsearch --usearch_global {out_path}/merge/{{}}/{{}}_merged_target_rename.fa --db {out_path}/merge/{{}}/{{}}_otus.fa --id  {cluster} --threads 140  --otutabout {out_path}/merge/{{}}/{{}}_otutab.txt\n')
-os.system(f'sh {shell_path}/feature.sh') 
+os.system(f'bash {shell_path}/feature.sh') 
 
 with open(os.path.join(shell_path, "diversity.sh"), 'w') as diversity:
     diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} mkdir -p {out_path}/merge/{{}}/alpha {out_path}/merge/{{}}/beta {out_path}/merge/{{}}/network {out_path}/merge/{{}}/taxonomy\n')
-    diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/otutab_rare.R --input {out_path}/merge/{{}}/{{}}_otutab.txt --normalize {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.txt --output {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt\n')
+    diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/otutab_rare.R --input {out_path}/merge/{{}}/{{}}_otutab.txt --normalize {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.txt --output {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt\n')
     diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/usearch -otutab_stats {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.txt -output {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.stat\n')
     diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/usearch -alpha_div_rare {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.txt -output {out_path}/merge/{{}}/alpha/{{}}_alpha_rare.txt -method without_replacement\n')
     diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} sed -i "s/-/\t0.0/g" {out_path}/merge/{{}}/alpha/{{}}_alpha_rare.txt\n')
     diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/usearch -beta_div {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.txt  -filename_prefix {out_path}/merge/{{}}/beta/\n')
     diversity.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/usearch -otutab_counts2freqs {out_path}/merge/{{}}/alpha/{{}}_otutab_rare.txt -output {out_path}/merge/{{}}/{{}}_otutab_freqs.txt\n')
-os.system(f'sh {shell_path}/diversity.sh')
+os.system(f'bash {shell_path}/diversity.sh')
 
 with open(os.path.join(shell_path, "plot.sh"), 'w') as plot:
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_rare_curve.R --input {out_path}/merge/{{}}/alpha/{{}}_alpha_rare.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_boxplot.R --alpha_index richness --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_boxplot.R --alpha_index chao1 --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_boxplot.R --alpha_index shannon --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_boxplot.R --alpha_index simpson --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_boxplot.R --alpha_index invsimpson --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/alpha_boxplot.R --alpha_index ACE --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/beta_pcoa.R --input {out_path}/merge/{{}}/beta/bray_curtis.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/beta/bray_curtis.pcoa.pdf --width 89 --height 59 --label FALSE\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_phylum_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_phylum_rpkm --width 89 --height 95\n')    
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_class_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_class_rpkm --width 89 --height 95\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_order_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_order_rpkm --width 89 --height 95\n')    
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_family_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_family_rpkm --width 89 --height 95\n')    
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_genus_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_genus_rpkm --width 89 --height 95\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_species_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_species_rpkm --width 89 --height 95\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/gene_rpkm_boxplot.R --input {out_path}/merge/{{}}/{{}}_merged_rpkm.txt --group {group_list}  --output {out_path}/merge/{{}}/{{}}_rpkm.pdf --width 160 --height 110\n')
-    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} Rscript {sub_dir}/network_plot.R --input {out_path}/merge/{{}}/{{}}_otutab.txt --group {group_list}  --output {out_path}/merge/{{}}/network --width 16 --height 11\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_rare_curve.R --input {out_path}/merge/{{}}/alpha/{{}}_alpha_rare.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_boxplot.R --alpha_index richness --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_boxplot.R --alpha_index chao1 --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_boxplot.R --alpha_index shannon --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_boxplot.R --alpha_index simpson --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_boxplot.R --alpha_index invsimpson --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/alpha_boxplot.R --alpha_index ACE --input {out_path}/merge/{{}}/alpha/{{}}_alpha_div.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/alpha/ --width 89 --height 59\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/beta_pcoa.R --input {out_path}/merge/{{}}/beta/bray_curtis.txt --design {group_list} --group Group --output {out_path}/merge/{{}}/beta/bray_curtis.pcoa.pdf --width 89 --height 59 --label FALSE\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_phylum_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_phylum_rpkm --width 89 --height 95\n')    
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_class_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_class_rpkm --width 89 --height 95\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_order_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_order_rpkm --width 89 --height 95\n')    
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_family_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_family_rpkm --width 89 --height 95\n')    
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_genus_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_genus_rpkm --width 89 --height 95\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/tax_stackplot.R --input {out_path}/merge/{{}}/{{}}_merged_species_rpkm.csv --design {group_list} --group Group --color Paired --legend 9 --output {out_path}/merge/{{}}/taxonomy/{{}}_species_rpkm --width 89 --height 95\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/gene_rpkm_boxplot.R --input {out_path}/merge/{{}}/{{}}_merged_rpkm.txt --group {group_list}  --output {out_path}/merge/{{}}/{{}}_rpkm.pdf --width 160 --height 110\n')
+    plot.write(f'cat {gene_list} |cut -f1| xargs -I {{}} {software_dir}/Rscript {sub_dir}/network_plot.R --input {out_path}/merge/{{}}/{{}}_otutab.txt --group {group_list}  --output {out_path}/merge/{{}}/network --width 16 --height 11\n')
 
-os.system(f'sh {shell_path}/plot.sh')
+os.system(f'bash {shell_path}/plot.sh')
 
 print ("Pipeline finished")
 
